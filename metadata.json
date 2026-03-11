@@ -1,0 +1,5 @@
+{
+  "name": "Zumba Escape Loyalty",
+  "description": "Professional digital loyalty platform for Zumba Escape Group fitness community with QR code stamps and rewards.",
+  "requestFramePermissions": ["camera"]
+}
