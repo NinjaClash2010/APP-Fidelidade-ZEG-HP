@@ -1,10 +1,10 @@
 {
-  "projectId": "gen-lang-client-0176186738",
-  "appId": "1:24959752036:web:bb74bbccd74d85a2328c71",
-  "apiKey": "AIzaSyBIxz4l1vy82xfMQ53h7mPdU6bJ8TDmjQo",
-  "authDomain": "gen-lang-client-0176186738.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-7e40254d-d161-4fe4-abb7-0d5e44e7b797",
-  "storageBucket": "gen-lang-client-0176186738.firebasestorage.app",
-  "messagingSenderId": "24959752036",
-  "measurementId": ""
+  "apiKey": "AIzaSyAtvSkPuqm4BbLjyxNBLHyO6drFFBC4omA",
+  "authDomain": "zeg-hp-loyalty.firebaseapp.com",
+  "projectId": "zeg-hp-loyalty",
+  "storageBucket": "zeg-hp-loyalty.firebasestorage.app",
+  "messagingSenderId": "804854028669",
+  "appId": "1:804854028669:web:e8b9302de8d61d8079d414",
+  "measurementId": "G-MR199SWZFC",
+  "firestoreDatabaseId": "(default)"
 }

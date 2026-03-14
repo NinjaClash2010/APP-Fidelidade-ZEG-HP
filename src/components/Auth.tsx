@@ -105,7 +105,6 @@ export default function Auth({ onLogin }: AuthProps) {
     setSuccess('');
     setLoading(true);
     try {
-      console.log("Attempting signInWithPopup (Google)...");
       const result = await signInWithPopup(auth, googleProvider);
       
       const user = await syncUserWithFirestore(
@@ -118,8 +117,8 @@ export default function Auth({ onLogin }: AuthProps) {
       
       onLogin(user as User);
     } catch (err: any) {
-      console.error("Detailed Google Auth error:", err);
-      setError(`Falha ao entrar com o Google: ${err.code || err.message}`);
+      console.error("Google Auth error:", err);
+      setError("Falha ao entrar com o Google.");
     } finally {
       setLoading(false);
     }
@@ -153,7 +152,6 @@ export default function Auth({ onLogin }: AuthProps) {
       let userCredential;
       
       if (isLogin) {
-        console.log("Attempting signInWithEmailAndPassword...");
         userCredential = await signInWithEmailAndPassword(auth, formData.email, formData.password);
         
         if (!userCredential.user.emailVerified) {
@@ -170,7 +168,6 @@ export default function Auth({ onLogin }: AuthProps) {
           return;
         }
 
-        console.log("Attempting createUserWithEmailAndPassword...");
         userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
         await updateProfile(userCredential.user, { displayName: formData.name });
         
