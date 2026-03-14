@@ -9,7 +9,7 @@ import {
   ChevronDown
 } from 'lucide-react';
 import { User, LoyaltyCard } from '../types';
-import { API_URL } from '../config';
+import { getStudentCards } from '../services/firestoreService';
 
 interface QRDisplayProps {
   user: User;
@@ -22,14 +22,10 @@ export default function QRDisplay({ user }: QRDisplayProps) {
 
   useEffect(() => {
     const fetchCards = async () => {
-      const token = localStorage.getItem('token');
       try {
-        const res = await fetch(`${API_URL}/api/student/cards`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        const data = await res.json();
-        setCards(data);
-        if (data.length > 0) setSelectedCard(data[0]);
+        const data = await getStudentCards(user.id);
+        setCards(data as LoyaltyCard[]);
+        if (data.length > 0) setSelectedCard(data[0] as LoyaltyCard);
       } catch (err) {
         console.error(err);
       } finally {
@@ -37,7 +33,7 @@ export default function QRDisplay({ user }: QRDisplayProps) {
       }
     };
     fetchCards();
-  }, []);
+  }, [user.id]);
 
   if (loading) return null;
 
@@ -59,7 +55,7 @@ export default function QRDisplay({ user }: QRDisplayProps) {
           <select 
             className="w-full bg-neutral-900 border border-white/5 rounded-2xl py-4 px-5 text-white appearance-none focus:outline-none focus:ring-2 focus:ring-rose-500/50 transition-all"
             value={selectedCard?.id || ''}
-            onChange={(e) => setSelectedCard(cards.find(c => c.id === parseInt(e.target.value)) || null)}
+            onChange={(e) => setSelectedCard(cards.find(c => c.id === e.target.value) || null)}
           >
             {cards.map(card => (
               <option key={card.id} value={card.id}>{card.title} ({card.community_name})</option>

@@ -13,7 +13,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { User } from '../types';
-import { API_URL } from '../config';
+import { addStamp, redeemReward } from '../services/firestoreService';
 
 interface ScannerProps {
   user: User;
@@ -103,38 +103,23 @@ export default function Scanner({ user }: ScannerProps) {
   async function onScanSuccess(decodedText: string) {
     await stopScanner();
     
-    const token = localStorage.getItem('token');
-    const endpoint = `${API_URL}${mode === 'stamp' ? '/api/stamps/add' : '/api/rewards/redeem'}`;
-    
     try {
-      let body;
       if (mode === 'stamp') {
         const [studentId, cardId] = decodedText.split(':');
-        body = { studentId: parseInt(studentId), cardId: parseInt(cardId) };
-      } else {
-        body = { qrToken: decodedText };
-      }
-
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify(body)
-      });
-      
-      const data = await res.json();
-      if (res.ok) {
+        await addStamp(user.id, studentId, cardId);
         setResult({ 
           success: true, 
-          message: mode === 'stamp' ? 'Carimbo aplicado com sucesso!' : `Prémio resgatado: ${data.reward}` 
+          message: 'Carimbo aplicado com sucesso!' 
         });
       } else {
-        setResult({ success: false, message: data.error });
+        const rewardData = await redeemReward(user.id, decodedText);
+        setResult({ 
+          success: true, 
+          message: `Prémio resgatado: ${rewardData?.reward || 'Prémio'}` 
+        });
       }
-    } catch (err) {
-      setResult({ success: false, message: 'Falha no processamento. Tenta novamente.' });
+    } catch (err: any) {
+      setResult({ success: false, message: err.message || 'Falha no processamento. Tenta novamente.' });
     }
   }
 

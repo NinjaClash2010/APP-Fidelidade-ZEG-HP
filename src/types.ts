@@ -6,7 +6,7 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export interface User {
-  id: number;
+  id: string;
   name: string;
   email: string;
   role: 'instructor' | 'student';
@@ -14,18 +14,18 @@ export interface User {
 }
 
 export interface Community {
-  id: number;
+  id: string;
   name: string;
   description: string;
   photo?: string;
   invite_code: string;
-  instructor_id: number;
+  instructor_id: string;
   member_count?: number;
 }
 
 export interface LoyaltyCard {
-  id: number;
-  community_id: number;
+  id: string;
+  community_id: string;
   title: string;
   total_stamps: number;
   reward: string;
@@ -37,9 +37,9 @@ export interface LoyaltyCard {
 }
 
 export interface Reward {
-  id: number;
-  user_id: number;
-  card_id: number;
+  id: string;
+  user_id: string;
+  card_id: string;
   reward_type: string;
   qr_token: string;
   status: 'available' | 'redeemed';

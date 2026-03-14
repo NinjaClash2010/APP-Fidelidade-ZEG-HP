@@ -12,7 +12,7 @@ import {
 } from 'firebase/auth';
 import { auth, googleProvider } from '../lib/firebase';
 import { User } from '../types';
-import { API_URL } from '../config';
+import { syncUserWithFirestore } from '../services/firestoreService';
 import { QrCode } from 'lucide-react';
 
 interface AuthProps {
@@ -100,51 +100,22 @@ export default function Auth({ onLogin }: AuthProps) {
     }
   };
 
-  const syncUserWithServer = async (idToken: string, name: string, userRole: string, inviteCode?: string) => {
-    try {
-      const res = await fetch(`${API_URL}/api/auth/sync`, {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${idToken}`
-        },
-        body: JSON.stringify({ name, role: userRole, inviteCode })
-      });
-
-      const contentType = res.headers.get("content-type");
-      let data;
-      
-      if (contentType && contentType.includes("application/json")) {
-        data = await res.json();
-      } else {
-        const text = await res.text();
-        throw new Error(text || `Erro do servidor (${res.status})`);
-      }
-
-      if (!res.ok) throw new Error(data.error || 'Falha na sincronização com o servidor');
-      return data.user;
-    } catch (err: any) {
-      if (err.message === 'Failed to fetch') {
-        throw new Error("Não foi possível ligar ao servidor. Verifique a sua ligação ou tente novamente.");
-      }
-      throw err;
-    }
-  };
-
   const handleGoogleLogin = async () => {
     setError('');
     setSuccess('');
     setLoading(true);
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      const idToken = await result.user.getIdToken();
       
-      // For Google login, we use the student role by default if it's a new user
-      // or we can let them choose, but usually it's better to default to student.
-      const user = await syncUserWithServer(idToken, result.user.displayName || '', 'student', formData.inviteCode);
+      const user = await syncUserWithFirestore(
+        result.user.uid, 
+        result.user.displayName || '', 
+        result.user.email || '',
+        'student', 
+        formData.inviteCode
+      );
       
-      localStorage.setItem('token', idToken);
-      onLogin(user);
+      onLogin(user as User);
     } catch (err: any) {
       console.error("Google Auth error:", err);
       setError("Falha ao entrar com o Google.");
@@ -222,11 +193,15 @@ export default function Auth({ onLogin }: AuthProps) {
         return;
       }
 
-      const idToken = await userCredential.user.getIdToken();
-      const user = await syncUserWithServer(idToken, formData.name, role, formData.inviteCode);
+      const user = await syncUserWithFirestore(
+        userCredential.user.uid, 
+        formData.name || userCredential.user.displayName || '', 
+        userCredential.user.email || '',
+        role, 
+        formData.inviteCode
+      );
 
-      localStorage.setItem('token', idToken);
-      onLogin(user);
+      onLogin(user as User);
     } catch (err: any) {
       console.error("Auth error:", err);
       let message = "Falha na autenticação";

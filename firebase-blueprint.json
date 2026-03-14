@@ -1,0 +1,109 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "name": { "type": "string", "description": "Full name" },
+        "email": { "type": "string", "description": "Email address" },
+        "photo": { "type": "string", "description": "Profile photo URL" },
+        "role": { "type": "string", "enum": ["instructor", "student"], "description": "User role" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email", "role"]
+    },
+    "Community": {
+      "title": "Community",
+      "description": "A fitness community or group",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "photo": { "type": "string" },
+        "inviteCode": { "type": "string" },
+        "instructorId": { "type": "string", "description": "UID of the instructor" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "inviteCode", "instructorId"]
+    },
+    "Membership": {
+      "title": "Membership",
+      "description": "Links a user to a community",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "communityId": { "type": "string" },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "communityId"]
+    },
+    "LoyaltyCard": {
+      "title": "LoyaltyCard",
+      "description": "Definition of a loyalty program card",
+      "type": "object",
+      "properties": {
+        "communityId": { "type": "string" },
+        "title": { "type": "string" },
+        "totalStamps": { "type": "number" },
+        "reward": { "type": "string" },
+        "color": { "type": "string" },
+        "icon": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["communityId", "title", "totalStamps", "reward"]
+    },
+    "UserCard": {
+      "title": "UserCard",
+      "description": "A student's progress on a specific loyalty card",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "cardId": { "type": "string" },
+        "communityId": { "type": "string" },
+        "stampsCollected": { "type": "number" },
+        "completed": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "cardId", "communityId", "stampsCollected"]
+    },
+    "Stamp": {
+      "title": "Stamp",
+      "description": "A single stamp given to a student",
+      "type": "object",
+      "properties": {
+        "userCardId": { "type": "string" },
+        "instructorId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userCardId", "instructorId"]
+    },
+    "Reward": {
+      "title": "Reward",
+      "description": "A reward earned by a student",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "cardId": { "type": "string" },
+        "communityId": { "type": "string" },
+        "rewardType": { "type": "string" },
+        "qrToken": { "type": "string" },
+        "status": { "type": "string", "enum": ["available", "redeemed"] },
+        "redeemedByInstructor": { "type": "string" },
+        "redeemedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "cardId", "rewardType", "qrToken", "status"]
+    }
+  },
+  "firestore": {
+    "users": { "schema": "User", "description": "User profiles" },
+    "communities": { "schema": "Community", "description": "Fitness groups" },
+    "memberships": { "schema": "Membership", "description": "User-community links" },
+    "loyalty_cards": { "schema": "LoyaltyCard", "description": "Card definitions" },
+    "user_cards": { "schema": "UserCard", "description": "Student card progress" },
+    "stamps": { "schema": "Stamp", "description": "Stamp history" },
+    "rewards": { "schema": "Reward", "description": "Earned rewards" }
+  }
+}

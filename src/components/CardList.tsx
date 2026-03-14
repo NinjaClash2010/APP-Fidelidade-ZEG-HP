@@ -11,11 +11,11 @@ import {
   Trophy
 } from 'lucide-react';
 import { User, LoyaltyCard, Community } from '../types';
-import { API_URL } from '../config';
+import { getCommunityCards, createCard } from '../services/firestoreService';
 
 interface CardListProps {
   user: User;
-  communityId: number;
+  communityId: string;
   onUpdate?: () => void;
 }
 
@@ -38,13 +38,9 @@ export default function CardList({ user, communityId, onUpdate }: CardListProps)
   }, [communityId]);
 
   const fetchCards = async () => {
-    const token = localStorage.getItem('token');
     try {
-      const res = await fetch(`${API_URL}/api/communities/${communityId}/cards`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const data = await res.json();
-      setCards(data);
+      const data = await getCommunityCards(communityId);
+      setCards(data as LoyaltyCard[]);
     } catch (err) {
       console.error(err);
     } finally {
@@ -54,21 +50,17 @@ export default function CardList({ user, communityId, onUpdate }: CardListProps)
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const token = localStorage.getItem('token');
     try {
-      const res = await fetch(`${API_URL}/api/cards`, {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ ...newCard, communityId })
+      await createCard(communityId, {
+        title: newCard.title,
+        total_stamps: newCard.totalStamps,
+        reward: newCard.reward,
+        color: newCard.color,
+        icon: newCard.icon
       });
-      if (res.ok) {
-        setShowCreate(false);
-        fetchCards();
-        onUpdate?.();
-      }
+      setShowCreate(false);
+      fetchCards();
+      onUpdate?.();
     } catch (err) {
       console.error(err);
     }

@@ -12,7 +12,7 @@ import {
   Gift
 } from 'lucide-react';
 import { User, LoyaltyCard, Reward } from '../types';
-import { API_URL } from '../config';
+import { getStudentCards, getStudentRewards } from '../services/firestoreService';
 import QRDisplay from './QRDisplay';
 import CommunityList from './CommunityList';
 import CardList from './CardList';
@@ -30,20 +30,14 @@ export default function StudentDashboard({ user, activeTab }: StudentDashboardPr
 
   useEffect(() => {
     const fetchData = async () => {
-      const token = localStorage.getItem('token');
-      const headers = { Authorization: `Bearer ${token}` };
-      
       try {
-        const [cardsRes, rewardsRes] = await Promise.all([
-          fetch(`${API_URL}/api/student/cards`, { headers }),
-          fetch(`${API_URL}/api/student/rewards`, { headers })
+        const [cardsData, rewardsData] = await Promise.all([
+          getStudentCards(user.id),
+          getStudentRewards(user.id)
         ]);
         
-        const cardsData = await cardsRes.json();
-        const rewardsData = await rewardsRes.json();
-        
-        setCards(cardsData);
-        setRewards(rewardsData);
+        setCards(cardsData as LoyaltyCard[]);
+        setRewards(rewardsData as Reward[]);
       } catch (err) {
         console.error(err);
       } finally {
@@ -52,7 +46,7 @@ export default function StudentDashboard({ user, activeTab }: StudentDashboardPr
     };
     
     fetchData();
-  }, []);
+  }, [user.id]);
 
   if (loading) return null;
 

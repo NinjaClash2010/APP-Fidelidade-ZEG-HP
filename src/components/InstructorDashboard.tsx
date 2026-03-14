@@ -12,7 +12,7 @@ import {
   Camera
 } from 'lucide-react';
 import { User, Community, LoyaltyCard } from '../types';
-import { API_URL } from '../config';
+import { getInstructorStats, getCommunities } from '../services/firestoreService';
 import Scanner from './Scanner';
 import CommunityList from './CommunityList';
 import CardList from './CardList';
@@ -30,20 +30,14 @@ export default function InstructorDashboard({ user, activeTab }: InstructorDashb
 
   useEffect(() => {
     const fetchData = async () => {
-      const token = localStorage.getItem('token');
-      const headers = { Authorization: `Bearer ${token}` };
-      
       try {
-        const [statsRes, commRes] = await Promise.all([
-          fetch(`${API_URL}/api/instructor/stats`, { headers }),
-          fetch(`${API_URL}/api/communities`, { headers })
+        const [statsData, commData] = await Promise.all([
+          getInstructorStats(user.id),
+          getCommunities(user.id, user.role)
         ]);
         
-        const statsData = await statsRes.json();
-        const commData = await commRes.json();
-        
         setStats(statsData);
-        setCommunities(commData);
+        setCommunities(commData as Community[]);
       } catch (err) {
         console.error(err);
       } finally {
@@ -52,7 +46,7 @@ export default function InstructorDashboard({ user, activeTab }: InstructorDashb
     };
     
     fetchData();
-  }, []);
+  }, [user.id, user.role]);
 
   if (loading) return null;
 

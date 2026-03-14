@@ -11,7 +11,7 @@ import {
   Image as ImageIcon
 } from 'lucide-react';
 import { User, Community, LoyaltyCard } from '../types';
-import { API_URL } from '../config';
+import { createCommunity, joinCommunity } from '../services/firestoreService';
 import CardList from './CardList';
 
 interface CommunityListProps {
@@ -40,20 +40,16 @@ export default function CommunityList({ user, communities = [], onUpdate }: Comm
     e.preventDefault();
     setLoading(true);
     setError('');
-    const token = localStorage.getItem('token');
     try {
-      const res = await fetch(`${API_URL}/api/communities`, {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify(newCommunity)
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const data = await createCommunity(user.id, newCommunity.name, newCommunity.description);
       
-      const updated = [...communities, { ...newCommunity, id: data.id, invite_code: data.inviteCode, instructor_id: user.id }];
+      const updated = [...communities, { 
+        ...newCommunity, 
+        id: data!.id, 
+        invite_code: data!.invite_code, 
+        instructor_id: user.id,
+        member_count: 1
+      }];
       onUpdate?.(updated);
       setShowCreate(false);
       setNewCommunity({ name: '', description: '' });
@@ -68,19 +64,8 @@ export default function CommunityList({ user, communities = [], onUpdate }: Comm
     e.preventDefault();
     setLoading(true);
     setError('');
-    const token = localStorage.getItem('token');
     try {
-      const res = await fetch(`${API_URL}/api/communities/join`, {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ inviteCode: inviteCode.toUpperCase() })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      
+      await joinCommunity(user.id, inviteCode.toUpperCase());
       setShowJoin(false);
       setInviteCode('');
       // In a real app, we'd refetch or update state here

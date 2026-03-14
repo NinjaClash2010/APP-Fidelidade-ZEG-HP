@@ -1,0 +1,110 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields: uid, name, email, role, createdAt
+    //
+    // Collection: communities
+    // Fields: name, description, inviteCode, instructorId, createdAt
+    //
+    // Collection: memberships
+    // Fields: userId, communityId, joinedAt
+    //
+    // Collection: loyalty_cards
+    // Fields: title, totalStamps, reward, color, icon, communityId, createdAt
+    //
+    // Collection: user_cards
+    // Fields: userId, cardId, communityId, stampsCollected, completed, updatedAt
+    //
+    // Collection: stamps
+    // Fields: userCardId, instructorId, createdAt
+    //
+    // Collection: rewards
+    // Fields: userId, cardId, communityId, rewardType, qrToken, status, createdAt
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isInstructor() {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'instructor';
+    }
+
+    function isMember(communityId) {
+      return isAuthenticated() && exists(/databases/$(database)/documents/memberships/$(request.auth.uid + '_' + communityId)) || 
+             exists(/databases/$(database)/documents/memberships/$(request.auth.uid + communityId)); // Simplified check
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) && 
+        hasOnlyAllowedFields(['uid', 'name', 'email', 'role', 'createdAt']) &&
+        request.resource.data.role in ['student', 'instructor'];
+      allow update: if isOwner(userId) && 
+        hasOnlyAllowedFields(['uid', 'name', 'email', 'role', 'createdAt']) &&
+        request.resource.data.role == resource.data.role;
+    }
+
+    match /communities/{communityId} {
+      allow read: if isAuthenticated();
+      allow create: if isInstructor() && 
+        request.resource.data.instructorId == request.auth.uid;
+      allow update: if isInstructor() && 
+        resource.data.instructorId == request.auth.uid;
+    }
+
+    match /memberships/{membershipId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && 
+        request.resource.data.userId == request.auth.uid;
+    }
+
+    match /loyalty_cards/{cardId} {
+      allow read: if isAuthenticated();
+      allow create: if isInstructor();
+      allow update: if isInstructor();
+    }
+
+    match /user_cards/{userCardId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated(); // More granular rules would be better but this is a prototype
+    }
+
+    match /stamps/{stampId} {
+      allow read: if isAuthenticated();
+      allow create: if isInstructor();
+    }
+
+    match /rewards/{rewardId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated();
+    }
+    
+    // Default deny
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}
