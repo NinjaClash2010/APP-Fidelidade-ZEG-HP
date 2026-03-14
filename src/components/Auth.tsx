@@ -99,27 +99,34 @@ export default function Auth({ onLogin }: AuthProps) {
   };
 
   const syncUserWithServer = async (idToken: string, name: string, userRole: string, inviteCode?: string) => {
-    const res = await fetch(`${API_URL}/api/auth/sync`, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${idToken}`
-      },
-      body: JSON.stringify({ name, role: userRole, inviteCode })
-    });
+    try {
+      const res = await fetch(`${API_URL}/api/auth/sync`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${idToken}`
+        },
+        body: JSON.stringify({ name, role: userRole, inviteCode })
+      });
 
-    const contentType = res.headers.get("content-type");
-    let data;
-    
-    if (contentType && contentType.includes("application/json")) {
-      data = await res.json();
-    } else {
-      const text = await res.text();
-      throw new Error(text || `Erro do servidor (${res.status})`);
+      const contentType = res.headers.get("content-type");
+      let data;
+      
+      if (contentType && contentType.includes("application/json")) {
+        data = await res.json();
+      } else {
+        const text = await res.text();
+        throw new Error(text || `Erro do servidor (${res.status})`);
+      }
+
+      if (!res.ok) throw new Error(data.error || 'Falha na sincronização com o servidor');
+      return data.user;
+    } catch (err: any) {
+      if (err.message === 'Failed to fetch') {
+        throw new Error("Não foi possível ligar ao servidor. Verifique a sua ligação ou tente novamente.");
+      }
+      throw err;
     }
-
-    if (!res.ok) throw new Error(data.error || 'Falha na sincronização com o servidor');
-    return data.user;
   };
 
   const handleGoogleLogin = async () => {

@@ -13,12 +13,18 @@ const __dirname = path.dirname(__filename);
 const JWT_SECRET = process.env.JWT_SECRET || "zumba-secret-key-123";
 
 // Initialize Firebase Admin
-if (process.env.FIREBASE_PROJECT_ID) {
-  admin.initializeApp({
-    projectId: process.env.FIREBASE_PROJECT_ID,
-  });
-} else {
-  console.warn("FIREBASE_PROJECT_ID not set. Firebase Admin not initialized.");
+// Force the project ID to match the frontend configuration to avoid "aud" claim mismatch
+const FIREBASE_PROJECT_ID = "zeg-hp-loyalty";
+
+if (!admin.apps.length) {
+  try {
+    admin.initializeApp({
+      projectId: FIREBASE_PROJECT_ID,
+    });
+    console.log(`Firebase Admin initialized with project: ${FIREBASE_PROJECT_ID}`);
+  } catch (err) {
+    console.error("Firebase Admin initialization error:", err);
+  }
 }
 
 const db = new Database("loyalty.db");
@@ -123,24 +129,41 @@ async function startServer() {
 
   // --- Auth Routes ---
   app.post("/api/auth/sync", async (req, res) => {
+    console.log("Sync request received");
     try {
-      const token = req.headers.authorization?.split(" ")[1];
-      if (!token) return res.status(401).json({ error: "Unauthorized" });
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({ error: "Token não fornecido" });
+      }
       
-      const decodedToken = await admin.auth().verifyIdToken(token);
+      const token = authHeader.split(" ")[1];
+      let decodedToken;
+      
+      try {
+        decodedToken = await admin.auth().verifyIdToken(token);
+      } catch (authErr: any) {
+        console.error("Firebase Verify Error:", authErr);
+        return res.status(401).json({ error: `Token inválido: ${authErr.message}` });
+      }
+
       const { name, role, inviteCode } = req.body || {};
       
       let user = db.prepare("SELECT * FROM users WHERE firebase_uid = ?").get(decodedToken.uid) as any;
       
       if (!user) {
-        if (!name || !role) return res.status(400).json({ error: "Name and role required for first sync" });
+        // Fallback logic for missing name/role (common after DB resets on Cloud Run)
+        const finalName = name || decodedToken.name || decodedToken.email?.split('@')[0] || "Utilizador";
+        const finalRole = role || 'student';
+        
+        console.log(`Creating new user in DB for ${decodedToken.email} with role ${finalRole}`);
+        
         const result = db.prepare("INSERT INTO users (firebase_uid, name, email, role) VALUES (?, ?, ?, ?)").run(
           decodedToken.uid,
-          name,
+          finalName,
           decodedToken.email,
-          role
+          finalRole
         );
-        user = { id: result.lastInsertRowid, firebase_uid: decodedToken.uid, name, email: decodedToken.email, role };
+        user = { id: result.lastInsertRowid, firebase_uid: decodedToken.uid, name: finalName, email: decodedToken.email, role: finalRole };
 
         // Handle invite code if provided
         if (inviteCode) {
@@ -158,7 +181,7 @@ async function startServer() {
       res.json({ user });
     } catch (err: any) {
       console.error("Sync error:", err);
-      res.status(400).json({ error: "Falha na sincronização" });
+      res.status(400).json({ error: `Erro de sincronização: ${err.message}` });
     }
   });
 
