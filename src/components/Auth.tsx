@@ -118,8 +118,8 @@ export default function Auth({ onLogin }: AuthProps) {
       
       onLogin(user as User);
     } catch (err: any) {
-      console.error("Google Auth error:", err);
-      setError("Falha ao entrar com o Google.");
+      console.error("Detailed Google Auth error:", err);
+      setError(`Falha ao entrar com o Google: ${err.code || err.message}`);
     } finally {
       setLoading(false);
     }
