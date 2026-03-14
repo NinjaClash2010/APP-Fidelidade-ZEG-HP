@@ -67,7 +67,9 @@ export default function Auth({ onLogin }: AuthProps) {
       console.log("Verification email sent successfully");
     } catch (err: any) {
       console.error("Detailed Verification Error:", err);
-      if (err.code === 'auth/too-many-requests') {
+      if (err.code === 'auth/unauthorized-continue-uri') {
+        setError("Este domínio não está autorizado no Firebase. Por favor, adicione '" + window.location.origin + "' aos domínios autorizados na consola do Firebase (Autenticação > Definições > Domínios Autorizados).");
+      } else if (err.code === 'auth/too-many-requests') {
         setError("Demasiadas tentativas. Por favor, aguarde uns minutos.");
       } else {
         setError("Erro ao enviar email: " + err.message);
@@ -206,8 +208,11 @@ export default function Auth({ onLogin }: AuthProps) {
         try {
           await sendEmailVerification(userCredential.user, actionCodeSettings);
           console.log("Initial verification email sent");
-        } catch (sendErr) {
+        } catch (sendErr: any) {
           console.error("Error sending initial verification:", sendErr);
+          if (sendErr.code === 'auth/unauthorized-continue-uri') {
+            setError("Este domínio não está autorizado no Firebase. Por favor, adicione '" + window.location.origin + "' aos domínios autorizados na consola do Firebase.");
+          }
         }
         
         setSuccess("Conta criada! Enviámos um email de verificação para " + formData.email);
