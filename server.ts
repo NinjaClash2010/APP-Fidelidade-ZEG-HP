@@ -128,7 +128,7 @@ async function startServer() {
       if (!token) return res.status(401).json({ error: "Unauthorized" });
       
       const decodedToken = await admin.auth().verifyIdToken(token);
-      const { name, role } = req.body || {};
+      const { name, role, inviteCode } = req.body || {};
       
       let user = db.prepare("SELECT * FROM users WHERE firebase_uid = ?").get(decodedToken.uid) as any;
       
@@ -141,6 +141,18 @@ async function startServer() {
           role
         );
         user = { id: result.lastInsertRowid, firebase_uid: decodedToken.uid, name, email: decodedToken.email, role };
+
+        // Handle invite code if provided
+        if (inviteCode) {
+          const community = db.prepare("SELECT id FROM communities WHERE invite_code = ?").get(inviteCode) as any;
+          if (community) {
+            try {
+              db.prepare("INSERT INTO community_members (community_id, user_id) VALUES (?, ?)").run(community.id, user.id);
+            } catch (e) {
+              console.warn("Failed to join community via invite code during sync:", e);
+            }
+          }
+        }
       }
       
       res.json({ user });

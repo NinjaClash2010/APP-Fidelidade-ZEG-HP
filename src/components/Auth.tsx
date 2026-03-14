@@ -7,11 +7,13 @@ import {
   updateProfile,
   signInWithPopup,
   sendEmailVerification,
-  sendPasswordResetEmail
+  sendPasswordResetEmail,
+  applyActionCode
 } from 'firebase/auth';
 import { auth, googleProvider } from '../lib/firebase';
 import { User } from '../types';
 import { API_URL } from '../config';
+import { QrCode } from 'lucide-react';
 
 interface AuthProps {
   onLogin: (user: User) => void;
@@ -23,8 +25,11 @@ export default function Auth({ onLogin }: AuthProps) {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    password: ''
+    password: '',
+    inviteCode: ''
   });
+  const [verificationCode, setVerificationCode] = useState('');
+  const [showVerificationInput, setShowVerificationInput] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
@@ -36,14 +41,71 @@ export default function Auth({ onLogin }: AuthProps) {
     return null;
   };
 
-  const syncUserWithServer = async (idToken: string, name: string, userRole: string) => {
+  const handleResendVerification = async () => {
+    setLoading(true);
+    setError('');
+    setSuccess('');
+    
+    const actionCodeSettings = {
+      url: window.location.origin,
+      handleCodeInApp: true,
+    };
+
+    try {
+      if (!auth.currentUser) {
+        if (!formData.email || !formData.password) {
+          setError("Insira o seu email e senha para reenviar a verificação.");
+          setLoading(false);
+          return;
+        }
+        const userCredential = await signInWithEmailAndPassword(auth, formData.email, formData.password);
+        await sendEmailVerification(userCredential.user, actionCodeSettings);
+      } else {
+        await sendEmailVerification(auth.currentUser, actionCodeSettings);
+      }
+      setSuccess("Email de verificação enviado! Verifique a sua caixa de entrada e pasta de SPAM.");
+      console.log("Verification email sent successfully");
+    } catch (err: any) {
+      console.error("Detailed Verification Error:", err);
+      if (err.code === 'auth/too-many-requests') {
+        setError("Demasiadas tentativas. Por favor, aguarde uns minutos.");
+      } else {
+        setError("Erro ao enviar email: " + err.message);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleManualVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!verificationCode) return;
+    
+    setLoading(true);
+    setError('');
+    setSuccess('');
+    
+    try {
+      await applyActionCode(auth, verificationCode);
+      setSuccess("Email verificado com sucesso! Já pode entrar.");
+      setShowVerificationInput(false);
+      setVerificationCode('');
+    } catch (err: any) {
+      console.error("Verification error:", err);
+      setError("Código de verificação inválido ou expirado.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const syncUserWithServer = async (idToken: string, name: string, userRole: string, inviteCode?: string) => {
     const res = await fetch(`${API_URL}/api/auth/sync`, {
       method: 'POST',
       headers: { 
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${idToken}`
       },
-      body: JSON.stringify({ name, role: userRole })
+      body: JSON.stringify({ name, role: userRole, inviteCode })
     });
 
     const contentType = res.headers.get("content-type");
@@ -70,7 +132,7 @@ export default function Auth({ onLogin }: AuthProps) {
       
       // For Google login, we use the student role by default if it's a new user
       // or we can let them choose, but usually it's better to default to student.
-      const user = await syncUserWithServer(idToken, result.user.displayName || '', 'student');
+      const user = await syncUserWithServer(idToken, result.user.displayName || '', 'student', formData.inviteCode);
       
       localStorage.setItem('token', idToken);
       onLogin(user);
@@ -113,7 +175,8 @@ export default function Auth({ onLogin }: AuthProps) {
         userCredential = await signInWithEmailAndPassword(auth, formData.email, formData.password);
         
         if (!userCredential.user.emailVerified) {
-          setError("Por favor, verifique o seu email antes de entrar. Verifique a sua caixa de entrada.");
+          setError("Por favor, verifique o seu email antes de entrar.");
+          setShowVerificationInput(true);
           setLoading(false);
           return;
         }
@@ -127,16 +190,28 @@ export default function Auth({ onLogin }: AuthProps) {
 
         userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
         await updateProfile(userCredential.user, { displayName: formData.name });
-        await sendEmailVerification(userCredential.user);
         
-        setSuccess("Conta criada! Por favor, verifique o seu email para ativar a conta.");
+        const actionCodeSettings = {
+          url: window.location.origin,
+          handleCodeInApp: true,
+        };
+
+        try {
+          await sendEmailVerification(userCredential.user, actionCodeSettings);
+          console.log("Initial verification email sent");
+        } catch (sendErr) {
+          console.error("Error sending initial verification:", sendErr);
+        }
+        
+        setSuccess("Conta criada! Enviámos um email de verificação para " + formData.email);
         setIsLogin(true);
+        setShowVerificationInput(true);
         setLoading(false);
         return;
       }
 
       const idToken = await userCredential.user.getIdToken();
-      const user = await syncUserWithServer(idToken, formData.name, role);
+      const user = await syncUserWithServer(idToken, formData.name, role, formData.inviteCode);
 
       localStorage.setItem('token', idToken);
       onLogin(user);
@@ -224,6 +299,16 @@ export default function Auth({ onLogin }: AuthProps) {
                     onChange={e => setFormData({ ...formData, name: e.target.value })}
                   />
                 </div>
+                <div className="relative">
+                  <QrCode className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-500" />
+                  <input 
+                    type="text"
+                    placeholder="Código de Convite (Opcional)"
+                    className="w-full bg-black/40 border border-white/5 rounded-xl py-4 pl-12 pr-4 text-white placeholder:text-neutral-600 focus:outline-none focus:ring-2 focus:ring-rose-500/50 transition-all"
+                    value={formData.inviteCode}
+                    onChange={e => setFormData({ ...formData, inviteCode: e.target.value })}
+                  />
+                </div>
               </>
             )}
 
@@ -261,6 +346,36 @@ export default function Auth({ onLogin }: AuthProps) {
                   Esqueci-me da palavra-passe
                 </button>
               </div>
+            )}
+
+            {showVerificationInput && (
+              <motion.div 
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                className="space-y-4 pt-2 border-t border-white/5"
+              >
+                <p className="text-xs text-neutral-400 text-center">
+                  Não recebeu o email? <button type="button" onClick={handleResendVerification} className="text-rose-500 font-bold hover:underline">Reenviar</button>
+                </p>
+                <div className="relative">
+                  <QrCode className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-500" />
+                  <input 
+                    type="text"
+                    placeholder="Cole o código do link aqui"
+                    className="w-full bg-black/40 border border-white/5 rounded-xl py-4 pl-12 pr-4 text-white placeholder:text-neutral-600 focus:outline-none focus:ring-2 focus:ring-rose-500/50 transition-all"
+                    value={verificationCode}
+                    onChange={e => setVerificationCode(e.target.value)}
+                  />
+                </div>
+                <button 
+                  type="button"
+                  onClick={handleManualVerify}
+                  disabled={loading || !verificationCode}
+                  className="w-full bg-white/10 hover:bg-white/20 text-white font-bold py-3 rounded-xl transition-all"
+                >
+                  Verificar Código Manualmente
+                </button>
+              </motion.div>
             )}
 
             {error && (
