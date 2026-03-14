@@ -19,7 +19,10 @@ import {
   Shield
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { auth } from './lib/firebase';
 import { User, Community, LoyaltyCard, Reward } from './types';
+import { API_URL } from './config';
 import Auth from './components/Auth';
 import InstructorDashboard from './components/InstructorDashboard';
 import StudentDashboard from './components/StudentDashboard';
@@ -41,21 +44,24 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      fetch('/api/auth/me', {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      .then(res => res.ok ? res.json() : null)
-      .then(async (data) => {
-        if (data) {
-          setUser(data);
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (firebaseUser) {
+        const token = await firebaseUser.getIdToken();
+        localStorage.setItem('token', token);
+        
+        try {
+          const res = await fetch(`${API_URL}/api/auth/me`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
           
-          // Check for pending join
-          const pendingJoin = sessionStorage.getItem('pendingJoin');
-          if (pendingJoin && data.role === 'student') {
-            try {
-              const res = await fetch('/api/communities/join', {
+          if (res.ok) {
+            const data = await res.json();
+            setUser(data);
+            
+            // Check for pending join
+            const pendingJoin = sessionStorage.getItem('pendingJoin');
+            if (pendingJoin && data.role === 'student') {
+              const joinRes = await fetch(`${API_URL}/api/communities/join`, {
                 method: 'POST',
                 headers: { 
                   'Content-Type': 'application/json',
@@ -63,31 +69,38 @@ export default function App() {
                 },
                 body: JSON.stringify({ inviteCode: pendingJoin })
               });
-              const joinData = await res.json();
+              
               sessionStorage.removeItem('pendingJoin');
               
-              if (res.ok) {
+              if (joinRes.ok) {
                 setJoinStatus({ type: 'success', message: 'Aderiste ao grupo com sucesso!' });
                 setActiveTab('communities');
               } else {
+                const joinData = await joinRes.json();
                 setJoinStatus({ type: 'error', message: joinData.error || 'Falha ao aderir ao grupo' });
               }
-              
               setTimeout(() => setJoinStatus(null), 5000);
-            } catch (err) {
-              console.error('Join error:', err);
             }
+          } else {
+            // If user exists in Firebase but not in local DB, they might need to sync
+            // This case is handled in Auth.tsx, but here we might want to logout if sync fails
+            console.warn("User authenticated in Firebase but not synced with local DB");
           }
+        } catch (err) {
+          console.error("Auth state change error:", err);
         }
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-    } else {
+      } else {
+        setUser(null);
+        localStorage.removeItem('token');
+      }
       setLoading(false);
-    }
+    });
+
+    return () => unsubscribe();
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await signOut(auth);
     localStorage.removeItem('token');
     setUser(null);
   };

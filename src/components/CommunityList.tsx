@@ -11,6 +11,7 @@ import {
   Image as ImageIcon
 } from 'lucide-react';
 import { User, Community, LoyaltyCard } from '../types';
+import { API_URL } from '../config';
 import CardList from './CardList';
 
 interface CommunityListProps {
@@ -41,7 +42,7 @@ export default function CommunityList({ user, communities = [], onUpdate }: Comm
     setError('');
     const token = localStorage.getItem('token');
     try {
-      const res = await fetch('/api/communities', {
+      const res = await fetch(`${API_URL}/api/communities`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
@@ -69,7 +70,7 @@ export default function CommunityList({ user, communities = [], onUpdate }: Comm
     setError('');
     const token = localStorage.getItem('token');
     try {
-      const res = await fetch('/api/communities/join', {
+      const res = await fetch(`${API_URL}/api/communities/join`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',

@@ -11,6 +11,7 @@ import {
   Trophy
 } from 'lucide-react';
 import { User, LoyaltyCard, Community } from '../types';
+import { API_URL } from '../config';
 
 interface CardListProps {
   user: User;
@@ -39,7 +40,7 @@ export default function CardList({ user, communityId, onUpdate }: CardListProps)
   const fetchCards = async () => {
     const token = localStorage.getItem('token');
     try {
-      const res = await fetch(`/api/communities/${communityId}/cards`, {
+      const res = await fetch(`${API_URL}/api/communities/${communityId}/cards`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
@@ -55,7 +56,7 @@ export default function CardList({ user, communityId, onUpdate }: CardListProps)
     e.preventDefault();
     const token = localStorage.getItem('token');
     try {
-      const res = await fetch('/api/cards', {
+      const res = await fetch(`${API_URL}/api/cards`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',

@@ -1,24 +1,35 @@
 import express from "express";
 import { createServer as createViteServer } from "vite";
 import Database from "better-sqlite3";
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import path from "path";
 import { fileURLToPath } from "url";
+import cors from "cors";
+import admin from "firebase-admin";
+import jwt from "jsonwebtoken";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const JWT_SECRET = process.env.JWT_SECRET || "zumba-secret-key-123";
+
+// Initialize Firebase Admin
+if (process.env.FIREBASE_PROJECT_ID) {
+  admin.initializeApp({
+    projectId: process.env.FIREBASE_PROJECT_ID,
+  });
+} else {
+  console.warn("FIREBASE_PROJECT_ID not set. Firebase Admin not initialized.");
+}
+
 const db = new Database("loyalty.db");
 
 // Initialize Database
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    firebase_uid TEXT UNIQUE NOT NULL,
     name TEXT NOT NULL,
     email TEXT UNIQUE NOT NULL,
-    password TEXT NOT NULL,
     photo TEXT,
     role TEXT CHECK(role IN ('instructor', 'student')) NOT NULL
   );
@@ -92,15 +103,18 @@ db.exec(`
 
 async function startServer() {
   const app = express();
+  app.use(cors());
   app.use(express.json());
 
   // Auth Middleware
-  const authenticate = (req: any, res: any, next: any) => {
+  const authenticate = async (req: any, res: any, next: any) => {
     const token = req.headers.authorization?.split(" ")[1];
     if (!token) return res.status(401).json({ error: "Unauthorized" });
     try {
-      const decoded = jwt.verify(token, JWT_SECRET);
-      req.user = decoded;
+      const decodedToken = await admin.auth().verifyIdToken(token);
+      const user = db.prepare("SELECT * FROM users WHERE firebase_uid = ?").get(decodedToken.uid) as any;
+      if (!user) return res.status(401).json({ error: "User not synced" });
+      req.user = { ...decodedToken, id: user.id, role: user.role };
       next();
     } catch (err) {
       res.status(401).json({ error: "Invalid token" });
@@ -108,26 +122,32 @@ async function startServer() {
   };
 
   // --- Auth Routes ---
-  app.post("/api/auth/register", async (req, res) => {
-    const { name, email, password, role } = req.body;
+  app.post("/api/auth/sync", async (req, res) => {
     try {
-      const hashedPassword = await bcrypt.hash(password, 10);
-      const result = db.prepare("INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)").run(name, email, hashedPassword, role);
-      const token = jwt.sign({ id: result.lastInsertRowid, role }, JWT_SECRET);
-      res.json({ token, user: { id: result.lastInsertRowid, name, email, role } });
+      const token = req.headers.authorization?.split(" ")[1];
+      if (!token) return res.status(401).json({ error: "Unauthorized" });
+      
+      const decodedToken = await admin.auth().verifyIdToken(token);
+      const { name, role } = req.body || {};
+      
+      let user = db.prepare("SELECT * FROM users WHERE firebase_uid = ?").get(decodedToken.uid) as any;
+      
+      if (!user) {
+        if (!name || !role) return res.status(400).json({ error: "Name and role required for first sync" });
+        const result = db.prepare("INSERT INTO users (firebase_uid, name, email, role) VALUES (?, ?, ?, ?)").run(
+          decodedToken.uid,
+          name,
+          decodedToken.email,
+          role
+        );
+        user = { id: result.lastInsertRowid, firebase_uid: decodedToken.uid, name, email: decodedToken.email, role };
+      }
+      
+      res.json({ user });
     } catch (err: any) {
-      res.status(400).json({ error: err.message.includes("UNIQUE") ? "Este email já está registado" : "Falha no registo" });
+      console.error("Sync error:", err);
+      res.status(400).json({ error: "Falha na sincronização" });
     }
-  });
-
-  app.post("/api/auth/login", async (req, res) => {
-    const { email, password } = req.body;
-    const user = db.prepare("SELECT * FROM users WHERE email = ?").get(email) as any;
-    if (!user || !(await bcrypt.compare(password, user.password))) {
-      return res.status(401).json({ error: "Credenciais inválidas" });
-    }
-    const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET);
-    res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role } });
   });
 
   app.get("/api/auth/me", authenticate, (req: any, res) => {
@@ -294,6 +314,12 @@ async function startServer() {
       res.sendFile(path.join(__dirname, "dist", "index.html"));
     });
   }
+
+  // Global Error Handler
+  app.use((err: any, req: any, res: any, next: any) => {
+    console.error("Unhandled error:", err);
+    res.status(500).json({ error: "Ocorreu um erro inesperado no servidor" });
+  });
 
   app.listen(3000, "0.0.0.0", () => {
     console.log("Server running on http://localhost:3000");

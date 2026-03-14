@@ -9,6 +9,7 @@ import {
   ChevronDown
 } from 'lucide-react';
 import { User, LoyaltyCard } from '../types';
+import { API_URL } from '../config';
 
 interface QRDisplayProps {
   user: User;
@@ -23,7 +24,7 @@ export default function QRDisplay({ user }: QRDisplayProps) {
     const fetchCards = async () => {
       const token = localStorage.getItem('token');
       try {
-        const res = await fetch('/api/student/cards', {
+        const res = await fetch(`${API_URL}/api/student/cards`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         const data = await res.json();

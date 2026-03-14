@@ -13,6 +13,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { User } from '../types';
+import { API_URL } from '../config';
 
 interface ScannerProps {
   user: User;
@@ -103,7 +104,7 @@ export default function Scanner({ user }: ScannerProps) {
     await stopScanner();
     
     const token = localStorage.getItem('token');
-    const endpoint = mode === 'stamp' ? '/api/stamps/add' : '/api/rewards/redeem';
+    const endpoint = `${API_URL}${mode === 'stamp' ? '/api/stamps/add' : '/api/rewards/redeem'}`;
     
     try {
       let body;

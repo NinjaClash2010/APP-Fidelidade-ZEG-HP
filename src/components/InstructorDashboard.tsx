@@ -12,6 +12,7 @@ import {
   Camera
 } from 'lucide-react';
 import { User, Community, LoyaltyCard } from '../types';
+import { API_URL } from '../config';
 import Scanner from './Scanner';
 import CommunityList from './CommunityList';
 import CardList from './CardList';
@@ -34,8 +35,8 @@ export default function InstructorDashboard({ user, activeTab }: InstructorDashb
       
       try {
         const [statsRes, commRes] = await Promise.all([
-          fetch('/api/instructor/stats', { headers }),
-          fetch('/api/communities', { headers })
+          fetch(`${API_URL}/api/instructor/stats`, { headers }),
+          fetch(`${API_URL}/api/communities`, { headers })
         ]);
         
         const statsData = await statsRes.json();

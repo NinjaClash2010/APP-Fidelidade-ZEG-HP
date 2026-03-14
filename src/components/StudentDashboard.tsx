@@ -12,6 +12,7 @@ import {
   Gift
 } from 'lucide-react';
 import { User, LoyaltyCard, Reward } from '../types';
+import { API_URL } from '../config';
 import QRDisplay from './QRDisplay';
 import CommunityList from './CommunityList';
 import CardList from './CardList';
@@ -34,8 +35,8 @@ export default function StudentDashboard({ user, activeTab }: StudentDashboardPr
       
       try {
         const [cardsRes, rewardsRes] = await Promise.all([
-          fetch('/api/student/cards', { headers }),
-          fetch('/api/student/rewards', { headers })
+          fetch(`${API_URL}/api/student/cards`, { headers }),
+          fetch(`${API_URL}/api/student/rewards`, { headers })
         ]);
         
         const cardsData = await cardsRes.json();
